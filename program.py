@@ -13,16 +13,20 @@ block_color = colors[random.randint(0, len(colors) - 1)]
 block_x = 0
 block_y = 0
 
-grid = [[0 for _ in range(10)] for _ in range(20)]
+blockSpeed = 1 # Number of blocks to move down each time
+
+grid = [[0 for _ in range(10)] for _ in range(19)]
+
 current_pos = [4, 0]
+past_pos = [4, 0]
 
 running = True
 freeze = False
 
-drop_delay = 500  # 500 milliseconds = 0.5 seconds
+drop_delay = 500
 last_drop_time = pygame.time.get_ticks()
 
-move_delay = 50  # 250 milliseconds = 0.25 seconds
+move_delay = 75
 last_move_time = pygame.time.get_ticks()
 
 def MovingSystem():
@@ -36,6 +40,23 @@ def MovingSystem():
                 current_pos[0] -= 1
 
             last_move_time = current_move_time
+
+def FallingSystem():
+    global last_drop_time
+    current_drop_time = pygame.time.get_ticks()
+    if current_drop_time - last_drop_time >= drop_delay:
+        if current_pos[1] < 18:
+            current_pos[1] += 1
+        else:
+            return True
+
+        last_drop_time = current_drop_time
+
+    return False
+
+def DisplayGrid():
+    for y in range(len(grid)):
+        print(grid[y])
 
 while running:
     for event in pygame.event.get():
@@ -51,20 +72,30 @@ while running:
     pygame.draw.rect(screen, block_color, block)
     keys = pygame.key.get_pressed()
 
-    current_drop_time = pygame.time.get_ticks()
-    if current_drop_time - last_drop_time >= drop_delay:
-        if current_pos[1] < 18:
-            current_pos[1] += 1
-        else:
-            freeze = True
-
-        last_drop_time = current_drop_time
+    freeze = FallingSystem()
 
     MovingSystem()
 
-    print("Current Position:", current_pos)
-    print("Freeze: ", freeze)
+    if keys[pygame.K_w]:
+        block_speed = 10
+    else:
+        block_speed = 1
+
+    drop_delay = 500 // block_speed  # Adjust drop delay based on speed
+
+    # Current code:
+    if grid[current_pos[1]][current_pos[0]] != 1:
+        grid[current_pos[1]][current_pos[0]] = 1
+        grid[past_pos[1]][past_pos[0]] = 0
+
+    if current_pos != past_pos:
+        print("Current Position:", current_pos[0], current_pos[1])
+        print("Past Position:", past_pos[0], past_pos[1])
+
+        DisplayGrid()
+
     pygame.display.flip()  # Update the display
+    past_pos = current_pos.copy()
 
 
 pygame.quit()
