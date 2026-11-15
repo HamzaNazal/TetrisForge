@@ -15,9 +15,10 @@ block_y = 0
 
 blockSpeed = 1 # Number of blocks to move down each time
 
-grid = [[0 for _ in range(10)] for _ in range(19)]
+grid = [[0 for _ in range(10)] for _ in range(20)]
 
 current_pos = [4, 0]
+future_pos = [4, 1]
 past_pos = [4, 0]
 
 running = True
@@ -26,14 +27,15 @@ freeze = False
 drop_delay = 500
 last_drop_time = pygame.time.get_ticks()
 
-move_delay = 75
+move_delay = 80
 last_move_time = pygame.time.get_ticks()
 
 def MovingSystem():
     global last_move_time
+    current_move_time = pygame.time.get_ticks()
     if freeze == False:
-        current_move_time = pygame.time.get_ticks()
         if current_move_time - last_move_time >= move_delay:
+            keys = pygame.key.get_pressed()
             if keys[pygame.K_d] and current_pos[0] < 9:
                 current_pos[0] += 1
             elif keys[pygame.K_a] and current_pos[0] > 0:
@@ -44,27 +46,40 @@ def MovingSystem():
 def FallingSystem():
     global last_drop_time
     current_drop_time = pygame.time.get_ticks()
-    if current_drop_time - last_drop_time >= drop_delay:
-        if current_pos[1] < 18:
-            current_pos[1] += 1
-        else:
-            return True
 
+    if current_drop_time - last_drop_time >= drop_delay:
+        if current_pos[1] < 19 and grid[future_pos[1]][future_pos[0]] == 0:
+            current_pos[1] += 1
+            
+        else:
+            grid[current_pos[1]][current_pos[0]] = 1
+            return True
+        
         last_drop_time = current_drop_time
 
     return False
 
+
 def DisplayGrid():
     for y in range(len(grid)):
         print(grid[y])
+
+def DrawLocked():
+    for y in range(len(grid)):
+        for x in range(len(grid[y])):
+            if grid[y][x] == 1:
+                locked_block = pygame.Rect(x * block_size, y * block_size, block_size, block_size)
+                pygame.draw.rect(screen, block_color, locked_block)
 
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
 
+    future_pos = [current_pos[0], current_pos[1] + 1]
+
     block_x = current_pos[0] * block_size
-    block_y = (current_pos[1] * block_size) + block_size
+    block_y = (current_pos[1] * block_size)
 
     block = pygame.Rect(block_x, block_y, block_size, block_size)
 
@@ -76,26 +91,27 @@ while running:
 
     MovingSystem()
 
+    DrawLocked()
+
     if keys[pygame.K_w]:
-        block_speed = 10
+        block_speed = 20
     else:
         block_speed = 1
 
     drop_delay = 500 // block_speed  # Adjust drop delay based on speed
 
-    # Current code:
-    if grid[current_pos[1]][current_pos[0]] != 1:
-        grid[current_pos[1]][current_pos[0]] = 1
-        grid[past_pos[1]][past_pos[0]] = 0
-
     if current_pos != past_pos:
-        print("Current Position:", current_pos[0], current_pos[1])
-        print("Past Position:", past_pos[0], past_pos[1])
+        # print("Current Position:", current_pos)
+        print("Freeze:", freeze)
+        # DisplayGrid()
 
-        DisplayGrid()
+    if freeze:
+        current_pos = [4, 0]
+        # block_color = colors[random.randint(0, len(colors) - 1)]
+        block_color = colors[random.randint(0, len(colors) - 1)]
+        freeze = False
 
     pygame.display.flip()  # Update the display
     past_pos = current_pos.copy()
-
 
 pygame.quit()
