@@ -1,17 +1,13 @@
 import pygame
 import random
 import copy
-
+from shapes import COLORS, SHAPES
 
 pygame.init()
-
-COLORS = [(0, 255, 255), (255, 255, 0), (128, 0, 128), (0, 255, 0), (255, 0, 0), (0, 0, 255), (255, 165, 0)]
-SHAPES = [[[1, 0], [2, 0], [1, 1], [2, 1]], [[2, 0], [1, 0], [1, 1], [1, 2]]]
 
 screen = pygame.display.set_mode((400, 800))
 pygame.display.set_caption("Game")
 block_size = 40
-block_color = random.choice(COLORS)
 
 block_x = 0
 block_y = 0
@@ -20,7 +16,10 @@ blockSpeed = 1 # Number of blocks to move down each time
 
 grid = [[0 for _ in range(10)] for _ in range(20)]
 
-current_positions = copy.deepcopy(random.choice(SHAPES))
+random_pos_list = random.randrange(0, len(SHAPES))
+block_color = COLORS[random_pos_list]
+current_positions = copy.deepcopy(SHAPES[random_pos_list])
+
 future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
 running = True
@@ -115,11 +114,10 @@ while running:
 
     drop_delay = 500 // block_speed  # Adjust drop delay based on speed
 
-    print("Freeze:", freeze)
-
     if freeze:
-        current_positions = copy.deepcopy(random.choice(SHAPES))
-        block_color = random.choice(COLORS)
+        random_pos_list = random.randrange(0, len(SHAPES))
+        current_positions = copy.deepcopy(SHAPES[random_pos_list])
+        block_color = COLORS[random_pos_list]
         freeze = False
 
     pygame.display.flip()  # Update the display
