@@ -12,8 +12,6 @@ block_size = 40
 block_x = 0
 block_y = 0
 
-blockSpeed = 1 # Number of blocks to move down each time
-
 grid = [[0 for _ in range(10)] for _ in range(20)]
 
 rotation_index = 0
@@ -29,30 +27,43 @@ freeze = False
 drop_delay = 500
 last_drop_time = pygame.time.get_ticks()
 
-move_delay = 80
+das_delay = 177
+arr_delay = 33
 last_move_time = pygame.time.get_ticks()
+
+direction = 0
+key_press_time = pygame.time.get_ticks()
 
 offset_x = 0
 offset_y = 0
 
-def MovingSystem():
-    global last_move_time, offset_x
-    current_move_time = pygame.time.get_ticks()
-    if freeze == False:
-        if current_move_time - last_move_time >= move_delay:
-            keys = pygame.key.get_pressed()
-            if keys[pygame.K_d]:
-                if all(pos[0] < 9 and grid[pos[1]][pos[0] + 1] == 0 for pos in current_positions):
-                    for pos in current_positions:
-                        pos[0] += 1
-                    offset_x += 1
-            elif keys[pygame.K_a]:
-                if all(pos[0] > 0 and grid[pos[1]][pos[0] - 1] == 0 for pos in current_positions):
-                    for pos in current_positions:
-                        pos[0] -= 1
-                    offset_x -= 1
+total_time = 0
+start_ticks = pygame.time.get_ticks() # To modify the speed of the blocks falling based on how long the game has lasted
 
-            last_move_time = current_move_time
+move_direction = 0
+
+def MovingSystem():
+    global last_move_time
+    if freeze or move_direction == 0:
+        return
+
+    current_time = pygame.time.get_ticks()
+    if current_time - key_press_time >= das_delay:
+        if current_time - last_move_time >= arr_delay:
+            MoveHorizontally(move_direction)
+            last_move_time = current_time
+
+def MoveHorizontally(x):
+    global offset_x
+    if x > 0 and all(pos[0] < 9 and grid[pos[1]][pos[0] + 1] == 0 for pos in current_positions):
+        for pos in current_positions:
+            pos[0] += 1
+        offset_x += 1
+    elif x < 0 and all(pos[0] > 0 and grid[pos[1]][pos[0] - 1] == 0 for pos in current_positions):
+        for pos in current_positions:
+            pos[0] -= 1
+        offset_x -= 1
+
 
 def FallingSystem():
     global last_drop_time, offset_y
@@ -111,8 +122,7 @@ def RotatePiece():
         rotation_index = next_rotation
         current_positions = new_positions
 
-
-        
+clock = pygame.time.Clock()   
 
 while running:
     for event in pygame.event.get():
@@ -120,8 +130,34 @@ while running:
             running = False
 
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_r:
+            if event.key == pygame.K_r or event.key == pygame.K_e:
                 RotatePiece()
+            elif event.key in (pygame.K_d, pygame.K_RIGHT):
+                move_direction = 1
+                key_press_time = pygame.time.get_ticks()
+                last_move_time = key_press_time
+                MoveHorizontally(1)
+            elif event.key in (pygame.K_a, pygame.K_LEFT):
+                move_direction = -1
+                key_press_time = pygame.time.get_ticks()
+                last_move_time = key_press_time
+                MoveHorizontally(-1)
+
+        if event.type == pygame.KEYUP:
+            keys = pygame.key.get_pressed()
+            # If you release one key while still holding the other, switch to the held one
+            if event.key in (pygame.K_a, pygame.K_LEFT):
+                if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
+                    move_direction = 1
+                    key_press_time = pygame.time.get_ticks()
+                else:
+                    move_direction = 0
+            elif event.key in (pygame.K_d, pygame.K_RIGHT):
+                if keys[pygame.K_a] or keys[pygame.K_LEFT]:
+                    move_direction = -1
+                    key_press_time = pygame.time.get_ticks()
+                else:
+                    move_direction = 0
 
     future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
@@ -140,14 +176,10 @@ while running:
     CheckLines()
     DrawLocked()
 
-    print("Rotation index:",rotation_index)
-
     if keys[pygame.K_w]:
-        block_speed = 20
+        drop_delay = 25
     else:
-        block_speed = 1
-
-    drop_delay = 500 // block_speed  # Adjust drop delay based on speed
+        drop_delay = max(50, 500 * (0.97 ** total_time))
 
     if freeze:
         offset_x = 0
@@ -161,5 +193,9 @@ while running:
         freeze = False
 
     pygame.display.flip()  # Update the display
+
+    total_time = (pygame.time.get_ticks() - start_ticks) / 1000.0
+
+    clock.tick(60)
 
 pygame.quit()
