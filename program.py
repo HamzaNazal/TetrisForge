@@ -24,11 +24,11 @@ future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 running = True
 freeze = False
 
-drop_delay = 500
+drop_delay = 1000
 last_drop_time = pygame.time.get_ticks()
 
-das_delay = 177
-arr_delay = 33
+das_delay = 160
+arr_delay = 25
 last_move_time = pygame.time.get_ticks()
 
 direction = 0
@@ -122,6 +122,15 @@ def RotatePiece():
         rotation_index = next_rotation
         current_positions = new_positions
 
+def TakeToBottom():
+    global offset_y, current_positions, freeze
+    while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions):
+        for pos in current_positions:
+            pos[1] += 1
+        offset_y += 1
+
+    freeze = True
+
 clock = pygame.time.Clock()   
 
 while running:
@@ -142,6 +151,8 @@ while running:
                 key_press_time = pygame.time.get_ticks()
                 last_move_time = key_press_time
                 MoveHorizontally(-1)
+            elif event.key in (pygame.K_w, pygame.K_UP):
+                TakeToBottom()
 
         if event.type == pygame.KEYUP:
             keys = pygame.key.get_pressed()
@@ -176,10 +187,10 @@ while running:
     CheckLines()
     DrawLocked()
 
-    if keys[pygame.K_w]:
-        drop_delay = 25
+    if (keys[pygame.K_s] or keys [pygame.K_DOWN]) and freeze == False:
+        drop_delay = 40
     else:
-        drop_delay = max(50, 500 * (0.97 ** total_time))
+        drop_delay = max(16.67, 1000 * ((0.8 - ((total_time / 30) * 0.007)) ** (total_time / 30)))
 
     if freeze:
         offset_x = 0
