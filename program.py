@@ -86,9 +86,16 @@ def FallingSystem():
 
 
 def DrawBlock(x, y, size, color):
-    padding = 1
-    rect = pygame.Rect(x , y, size , size)
+    rect = pygame.Rect(x, y, size, size)
+    
+    # 1. Draw the main filled block
     pygame.draw.rect(screen, color, rect)
+    
+    # 2. Calculate a slightly darker shade
+    border_color = tuple(max(0, int(c * 0.6)) for c in color)
+    
+    # 3. Draw the 2-pixel outline on top
+    pygame.draw.rect(screen, border_color, rect, width=1)
 
 
 def DisplayGrid():
@@ -110,26 +117,35 @@ def CheckLines():
 def RotatePiece():
     global rotation_index, current_positions
 
-    if rotation_index >= len(SHAPES[random_pos_list]):
-        next_rotation = 1
-    else:
-        next_rotation = rotation_index + 1
-
-    base_shape = SHAPES[random_pos_list][next_rotation - 1]
+    next_rotation = (rotation_index + 1) % len(SHAPES[random_pos_list])
+    base_shape = SHAPES[random_pos_list][next_rotation]
     new_positions = [[pos[0] + offset_x, pos[1] + offset_y] for pos in base_shape]
 
     if all(0 <= pos[0] <= 9 and 0 <= pos[1] <= 19 and grid[pos[1]][pos[0]] == 0 for pos in new_positions):
         rotation_index = next_rotation
         current_positions = new_positions
 
+def DrawBackground():
+    screen.fill((18, 18, 24))  # Deep charcoal background
+    grid_color = (30, 30, 38)  # Subtle, low-contrast grid lines
+    
+    for y in range(20):
+        for x in range(10):
+            rect = pygame.Rect(x * block_size, y * block_size, block_size, block_size)
+            pygame.draw.rect(screen, grid_color, rect, width=1)
+
 def TakeToBottom():
-    global offset_y, current_positions, freeze
+    global offset_y, current_positions, freeze, last_drop_time
     while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions):
         for pos in current_positions:
             pos[1] += 1
         offset_y += 1
 
+    for pos in current_positions:
+        grid[pos[1]][pos[0]] = block_color
+
     freeze = True
+    last_drop_time = pygame.time.get_ticks()
 
 clock = pygame.time.Clock()   
 
@@ -172,7 +188,7 @@ while running:
 
     future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
-    screen.fill((0, 0, 0))
+    DrawBackground()
 
     for pos in current_positions:
         block_x = pos[0] * block_size
@@ -181,7 +197,8 @@ while running:
 
     keys = pygame.key.get_pressed()
 
-    freeze = FallingSystem()
+    if not freeze:
+        freeze = FallingSystem()
 
     MovingSystem()
     CheckLines()
