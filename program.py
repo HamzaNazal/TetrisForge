@@ -5,7 +5,7 @@ from shapes import COLORS, SHAPES
 
 pygame.init()
 
-screen = pygame.display.set_mode((400, 800))
+screen = pygame.display.set_mode((800, 800))
 pygame.display.set_caption("Game")
 block_size = 40
 
@@ -42,6 +42,12 @@ start_ticks = pygame.time.get_ticks() # To modify the speed of the blocks fallin
 
 move_direction = 0
 
+font = pygame.font.SysFont("couriernew, consolas, monospace", 36, bold=True)
+score = 0
+
+held = False
+holding_pos_list = None
+
 def MovingSystem():
     global last_move_time
     if freeze or move_direction == 0:
@@ -66,7 +72,7 @@ def MoveHorizontally(x):
 
 
 def FallingSystem():
-    global last_drop_time, offset_y
+    global last_drop_time, offset_y, drop_delay, score
     current_drop_time = pygame.time.get_ticks()
 
     if current_drop_time - last_drop_time >= drop_delay:
@@ -77,6 +83,8 @@ def FallingSystem():
             for pos in current_positions:
                 pos[1] += 1
             offset_y += 1
+            if drop_delay == 40:
+                score += 1
         else:
             for pos in current_positions:
                 grid[pos[1]][pos[0]] = block_color
@@ -86,7 +94,7 @@ def FallingSystem():
 
 
 def DrawBlock(x, y, size, color):
-    rect = pygame.Rect(x, y, size, size)
+    rect = pygame.Rect(x + 200, y, size, size)
     
     # 1. Draw the main filled block
     pygame.draw.rect(screen, color, rect)
@@ -95,12 +103,33 @@ def DrawBlock(x, y, size, color):
     border_color = tuple(max(0, int(c * 0.6)) for c in color)
     
     # 3. Draw the 2-pixel outline on top
-    pygame.draw.rect(screen, border_color, rect, width=1)
+    pygame.draw.rect(screen, border_color, rect, width=2)
 
 
 def DisplayGrid():
     for y in range(len(grid)):
         print(grid[y])
+
+def Hold():
+    global holding_pos_list, random_pos_list
+
+    holding_pos_list = random_pos_list
+    NewBlock()
+
+def Release():
+    global offset_x, offset_y, rotation_index, random_pos_list, holding_pos_list, current_positions, block_color
+    offset_x = 0
+    offset_y = 0
+
+    random_pos_list = holding_pos_list
+    rotation_index = 0
+
+    current_positions = copy.deepcopy(SHAPES[random_pos_list][0])
+    block_color = COLORS[random_pos_list]
+
+    holding_pos_list = None
+
+
 
 def DrawLocked():
     for y in range(len(grid)):
@@ -109,10 +138,22 @@ def DrawLocked():
                 DrawBlock(x * block_size, y * block_size, block_size, grid[y][x])
 
 def CheckLines():
+    global score
+    x = 0
     for y in range(len(grid)):
         if all(grid[y][x] != 0 for x in range(len(grid[y]))):
             del grid[y]
             grid.insert(0, [0 for _ in range(10)])
+            x += 1
+
+    if x == 1:
+        score += 40
+    elif x == 2:
+        score += 100
+    elif x == 3:
+        score += 300
+    elif x == 4:
+        score += 1200
 
 def RotatePiece():
     global rotation_index, current_positions
@@ -131,15 +172,30 @@ def DrawBackground():
     
     for y in range(20):
         for x in range(10):
-            rect = pygame.Rect(x * block_size, y * block_size, block_size, block_size)
+            rect = pygame.Rect((x * block_size) + 200, y * block_size, block_size, block_size)
             pygame.draw.rect(screen, grid_color, rect, width=1)
 
+def NewBlock():
+    global offset_x, offset_y, rotation_index, current_positions, block_color, freeze, held, random_pos_list
+
+    offset_x = 0
+    offset_y = 0
+
+    random_pos_list = random.randrange(0, len(SHAPES))
+    rotation_index = 0
+
+    current_positions = copy.deepcopy(SHAPES[random_pos_list][0])
+    block_color = COLORS[random_pos_list]
+    freeze = False
+    held = False
+
 def TakeToBottom():
-    global offset_y, current_positions, freeze, last_drop_time
+    global offset_y, current_positions, freeze, last_drop_time, score
     while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions):
         for pos in current_positions:
             pos[1] += 1
         offset_y += 1
+        score += 2
 
     for pos in current_positions:
         grid[pos[1]][pos[0]] = block_color
@@ -169,6 +225,15 @@ while running:
                 MoveHorizontally(-1)
             elif event.key in (pygame.K_w, pygame.K_UP):
                 TakeToBottom()
+            elif held == False:
+                if event.key == pygame.K_h and holding_pos_list == None:
+                    Hold()
+                    print("Hold!")
+                    held = True
+                elif event.key == pygame.K_h and holding_pos_list != None:
+                    Release()
+                    held = True
+                    print("Release!")
 
         if event.type == pygame.KEYUP:
             keys = pygame.key.get_pressed()
@@ -210,15 +275,10 @@ while running:
         drop_delay = max(16.67, 1000 * ((0.8 - ((total_time / 30) * 0.007)) ** (total_time / 30)))
 
     if freeze:
-        offset_x = 0
-        offset_y = 0
+        NewBlock()
 
-        random_pos_list = random.randrange(0, len(SHAPES))
-        rotation_index = 0
-
-        current_positions = copy.deepcopy(SHAPES[random_pos_list][0])
-        block_color = COLORS[random_pos_list]
-        freeze = False
+    score_text = font.render(f"{score}", True, (255, 255, 255))
+    screen.blit(score_text, (5, 5))
 
     pygame.display.flip()  # Update the display
 
