@@ -16,11 +16,11 @@ block_y = 0
 grid = [[0 for _ in range(10)] for _ in range(20)]
 
 rotation_index = 0
-random_pos_list = random.randrange(0, len(SHAPES))
-random_pos_lists = [random.randrange(0, len(SHAPES)), random.randrange(0, len(SHAPES)), random.randrange(0, len(SHAPES))]
+current_index = random.randrange(0, len(SHAPES))
+bag = []
 
-block_color = COLORS[random_pos_list]
-current_positions = copy.deepcopy(SHAPES[random_pos_list][0])
+block_color = COLORS[current_index]
+current_positions = copy.deepcopy(SHAPES[current_index][0])
 
 future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
@@ -51,7 +51,7 @@ highScoreFont = pygame.font.SysFont("couriernew, consolas, monospace", 19, bold=
 score = 0
 
 held = False
-holding_pos_list = None
+holding_index = None
 holding_positions = []
 
 filename = "highScore.json"
@@ -128,27 +128,27 @@ def DisplayGrid():
         print(grid[y])
 
 def Hold():
-    global holding_pos_list, random_pos_list, held
+    global holding_index, current_index, held
 
-    holding_pos_list = random_pos_list
+    holding_index = current_index
     NewBlock()
 
     held = True
 
 def Release():
-    global offset_x, offset_y, rotation_index, random_pos_list, holding_pos_list, current_positions, block_color, held
+    global offset_x, offset_y, rotation_index, current_index, holding_index, current_positions, block_color, held
     offset_x = 0
     offset_y = 0
 
-    x = random_pos_list
+    x = current_index
 
-    random_pos_list = holding_pos_list
+    current_index = holding_index
     rotation_index = 0
 
-    current_positions = copy.deepcopy(SHAPES[random_pos_list][0])
-    block_color = COLORS[random_pos_list]
+    current_positions = copy.deepcopy(SHAPES[current_index][0])
+    block_color = COLORS[current_index]
 
-    holding_pos_list = x
+    holding_index = x
     held = True
 
 
@@ -178,14 +178,14 @@ def CheckLines():
         score += 1200
 
 def ManageUI():
-    global score, screen, holding_pos_list, font, highScoreFont, data
+    global score, screen, holding_index, font, highScoreFont, data
     score_text = font.render(f"Score: {score}", True, (255, 255, 255))
     screen.blit(score_text, (5, 5))
 
     next_text = font.render(f"Next:", True, (255, 255, 255))
     screen.blit(next_text, (650, 25))
 
-    if holding_pos_list != None:
+    if holding_index != None:
         holding_text = font.render(f"Holding:", True, (255, 255, 255))
         screen.blit(holding_text, (5, 115))
 
@@ -196,8 +196,8 @@ def ManageUI():
 def RotatePiece():
     global rotation_index, current_positions
 
-    next_rotation = (rotation_index + 1) % len(SHAPES[random_pos_list])
-    base_shape = SHAPES[random_pos_list][next_rotation]
+    next_rotation = (rotation_index + 1) % len(SHAPES[current_index])
+    base_shape = SHAPES[current_index][next_rotation]
     new_positions = [[pos[0] + offset_x, pos[1] + offset_y] for pos in base_shape]
 
     if all(0 <= pos[0] <= 9 and 0 <= pos[1] <= 19 and grid[pos[1]][pos[0]] == 0 for pos in new_positions):
@@ -214,21 +214,22 @@ def DrawBackground():
             pygame.draw.rect(screen, grid_color, rect, width=2)
 
 def NewBlock():
-    global offset_x, offset_y, rotation_index, current_positions, block_color, freeze, held, random_pos_list, random_pos_lists
+    global offset_x, offset_y, rotation_index, current_positions, block_color, freeze, held, current_index, bag
 
     offset_x = 0
     offset_y = 0
 
-    random_pos_list = random_pos_lists.pop(0)
-    random_pos_lists.append(random.randrange(0, len(SHAPES)))
+    SevenBagRandomizer()
+
+    current_index = bag.pop(0)
     rotation_index = 0
 
-    current_positions = copy.deepcopy(SHAPES[random_pos_list][0])
-    block_color = COLORS[random_pos_list]
+    current_positions = copy.deepcopy(SHAPES[current_index][0])
+    block_color = COLORS[current_index]
     freeze = False
     held = False
 
-def TakeToBottom():
+def HardLock():
     global offset_y, current_positions, freeze, last_drop_time, score
     while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions):
         for pos in current_positions:
@@ -242,12 +243,32 @@ def TakeToBottom():
     freeze = True
     last_drop_time = pygame.time.get_ticks()
 
+def get_dimmed_color(rgb):
+    return tuple(int(channel * 0.3) for channel in rgb)
+
+def ShowGhost():
+    global current_positions, grid
+    ghost_positions = copy.deepcopy(current_positions)
+    while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in ghost_positions):
+        for pos in ghost_positions:
+            pos[1] += 1
+
+    for pos in ghost_positions:
+        DrawBlock(pos[0] * block_size, pos[1] * block_size, get_dimmed_color(block_color))
+
 def ScoreSystem():
     global score
     if data["high score"] < score:
         data["high score"] = score
 
 clock = pygame.time.Clock()
+
+def SevenBagRandomizer():
+    global bag
+    if len(bag) <= 3:
+        temporary_bag = list(range(len(SHAPES)))
+        random.shuffle(temporary_bag)
+        bag.extend(temporary_bag)        
 
 while running:
     for event in pygame.event.get():
@@ -268,11 +289,11 @@ while running:
                 last_move_time = key_press_time
                 MoveHorizontally(-1)
             elif event.key == pygame.K_SPACE:
-                TakeToBottom()
+                HardLock()
             elif held == False:
-                if event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_pos_list == None:
+                if event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index == None:
                     Hold()
-                elif event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_pos_list != None:
+                elif event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index != None:
                     Release()
 
         if event.type == pygame.KEYUP:
@@ -291,24 +312,26 @@ while running:
                 else:
                     move_direction = 0
 
-    if holding_pos_list != None:
-        holding_positions = SHAPES[holding_pos_list][0]
+    if holding_index != None:
+        holding_positions = SHAPES[holding_index][0]
 
     future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
     DrawBackground()
+    ShowGhost()
+    SevenBagRandomizer()
 
     for pos in current_positions:
         block_x = pos[0] * block_size
         block_y = pos[1] * block_size
         DrawBlock(block_x, block_y, block_color)
 
-    if holding_pos_list != None:
+    if holding_index != None:
         for pos in holding_positions:
-            DrawBlock((pos[0] - 8) * block_size, (pos[1] + 4.5) * block_size, COLORS[holding_pos_list])
+            DrawBlock((pos[0] - 8) * block_size, (pos[1] + 4.5) * block_size, COLORS[holding_index])
 
-    for y in range(len(random_pos_lists)):
-        shape_index = random_pos_lists[y]
+    for y in range(3):
+        shape_index = bag[y]
         for pos in SHAPES[shape_index][0]:
             DrawBlock(
                 (pos[0] + 19) * (block_size // 2),
@@ -326,6 +349,7 @@ while running:
     CheckLines()
     DrawLocked()
     ScoreSystem()
+    ManageUI()
 
     if (keys[pygame.K_s] or keys [pygame.K_DOWN]) and freeze == False:
         drop_delay = 40
@@ -334,8 +358,6 @@ while running:
 
     if freeze:
         NewBlock()
-
-    ManageUI()
 
     pygame.display.flip()  # Update the display
 
