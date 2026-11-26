@@ -1,6 +1,7 @@
 import pygame
 import random
 import copy
+import json
 from shapes import COLORS, SHAPES
 
 pygame.init()
@@ -45,11 +46,22 @@ start_ticks = pygame.time.get_ticks() # To modify the speed of the blocks fallin
 move_direction = 0
 
 font = pygame.font.SysFont("couriernew, consolas, monospace", 28, bold=True)
+highScoreFont = pygame.font.SysFont("couriernew, consolas, monospace", 19, bold=True)
+
 score = 0
 
 held = False
 holding_pos_list = None
 holding_positions = []
+
+filename = "highScore.json"
+
+try:
+    file = open(filename, "r")
+    data = json.load(file)
+    file.close()
+except FileNotFoundError:
+    data = {"high score": 0}
 
 def MovingSystem():
     global last_move_time
@@ -164,7 +176,23 @@ def CheckLines():
         score += 300
     elif x == 4:
         score += 1200
- 
+
+def ManageUI():
+    global score, screen, holding_pos_list, font, highScoreFont, data
+    score_text = font.render(f"Score: {score}", True, (255, 255, 255))
+    screen.blit(score_text, (5, 5))
+
+    next_text = font.render(f"Next:", True, (255, 255, 255))
+    screen.blit(next_text, (650, 25))
+
+    if holding_pos_list != None:
+        holding_text = font.render(f"Holding:", True, (255, 255, 255))
+        screen.blit(holding_text, (5, 115))
+
+    highscore = data["high score"]
+    highscore_text = highScoreFont.render(f"Highscore: {highscore}", True, (255, 255, 255))
+    screen.blit(highscore_text, (5, 40))
+
 def RotatePiece():
     global rotation_index, current_positions
 
@@ -178,7 +206,7 @@ def RotatePiece():
 
 def DrawBackground():
     screen.fill((18, 18, 24))  # Deep charcoal background
-    grid_color = (60, 60, 60)
+    grid_color = (55, 55, 55)
     
     for y in range(20):
         for x in range(10):
@@ -213,6 +241,11 @@ def TakeToBottom():
 
     freeze = True
     last_drop_time = pygame.time.get_ticks()
+
+def ScoreSystem():
+    global score
+    if data["high score"] < score:
+        data["high score"] = score
 
 clock = pygame.time.Clock()
 
@@ -279,7 +312,7 @@ while running:
         for pos in SHAPES[shape_index][0]:
             DrawBlock(
                 (pos[0] + 19) * (block_size // 2),
-                (pos[1] + 4 + (y * 5)) * (block_size // 2),
+                (pos[1] + 4 + (y * 6)) * (block_size // 2),
                 COLORS[shape_index],
                 block_size // 2
             )
@@ -292,29 +325,26 @@ while running:
     MovingSystem()
     CheckLines()
     DrawLocked()
+    ScoreSystem()
 
     if (keys[pygame.K_s] or keys [pygame.K_DOWN]) and freeze == False:
         drop_delay = 40
     else:
-        drop_delay = max(16.67, 1000 * ((0.8 - ((total_time / 30) * 0.007)) ** (total_time / 30)))
+        drop_delay = max(15, 1000 * ((0.8 - ((total_time / 27) * 0.007)) ** (total_time / 35)))
 
     if freeze:
         NewBlock()
 
-    score_text = font.render(f"Score: {score}", True, (255, 255, 255))
-    screen.blit(score_text, (5, 5))
-
-    next_text = font.render(f"Next:", True, (255, 255, 255))
-    screen.blit(next_text, (650, 25))
-
-    if holding_pos_list != None:
-        holding_text = font.render(f"Holding:", True, (255, 255, 255))
-        screen.blit(holding_text, (5, 115))
+    ManageUI()
 
     pygame.display.flip()  # Update the display
 
     total_time = (pygame.time.get_ticks() - start_ticks) / 1000.0
 
     clock.tick(60)
+
+file = open(filename, "w")
+json.dump(data, file, indent=4)
+file.close()
 
 pygame.quit()
