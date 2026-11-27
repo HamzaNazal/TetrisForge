@@ -7,7 +7,7 @@ from shapes import COLORS, SHAPES
 pygame.init()
 
 screen = pygame.display.set_mode((800, 800))
-pygame.display.set_caption("Game")
+pygame.display.set_caption("TetrisForge")
 block_size = 40
 
 block_x = 0
@@ -15,13 +15,15 @@ block_y = 0
 
 grid = [[0 for _ in range(10)] for _ in range(20)]
 
+pause = False
+
 rotation_index = 0
 current_index = random.randrange(0, len(SHAPES))
 bag = []
 
 block_color = COLORS[current_index]
 current_positions = copy.deepcopy(SHAPES[current_index][0])
-
+ghost_positions = None
 future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
 running = True
@@ -47,6 +49,10 @@ move_direction = 0
 
 font = pygame.font.SysFont("couriernew, consolas, monospace", 28, bold=True)
 highScoreFont = pygame.font.SysFont("couriernew, consolas, monospace", 19, bold=True)
+pauseFont = pygame.font.SysFont("couriernew, consolas, monospace", 45, bold=True)
+
+exiting_text = pauseFont.render("     Are you sure?\n(Click ESCAPE to exit)", True, (255, 255, 255))
+end_text = pauseFont.render("   GAME OVER!\n(Click any key)", True, (255, 255, 255))
 
 score = 0
 
@@ -178,7 +184,7 @@ def CheckLines():
         score += 1200
 
 def ManageUI():
-    global score, screen, holding_index, font, highScoreFont, data
+    global score, screen, holding_index, font, highScoreFont, data, pauseFont, pause
     score_text = font.render(f"Score: {score}", True, (255, 255, 255))
     screen.blit(score_text, (5, 5))
 
@@ -192,6 +198,11 @@ def ManageUI():
     highscore = data["high score"]
     highscore_text = highScoreFont.render(f"Highscore: {highscore}", True, (255, 255, 255))
     screen.blit(highscore_text, (5, 40))
+
+    pause_text = pauseFont.render("      Paused!\n(Click P to resume)", True, (255, 255, 255))
+
+    if pause:
+        screen.blit(pause_text, (140, 300))
 
 def RotatePiece():
     global rotation_index, current_positions
@@ -247,7 +258,7 @@ def get_dimmed_color(rgb):
     return tuple(int(channel * 0.3) for channel in rgb)
 
 def ShowGhost():
-    global current_positions, grid
+    global current_positions, grid, ghost_positions
     ghost_positions = copy.deepcopy(current_positions)
     while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in ghost_positions):
         for pos in ghost_positions:
@@ -268,7 +279,49 @@ def SevenBagRandomizer():
     if len(bag) <= 3:
         temporary_bag = list(range(len(SHAPES)))
         random.shuffle(temporary_bag)
-        bag.extend(temporary_bag)        
+        bag.extend(temporary_bag)
+
+def Quitting():
+    global exiting_text, screen, clock, last_drop_time
+
+    screen.blit(exiting_text, (90, 300))
+    pygame.display.flip()
+
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    return False 
+                else:
+                    last_drop_time = pygame.time.get_ticks()
+                    return True
+
+        clock.tick(60)
+
+def EndGame():
+    global score, grid, end_text, screen, clock, last_drop_time
+
+    grid = [[0 for _ in range(10)] for _ in range(20)]
+    score = 0
+    ResetTime()
+
+    screen.blit(end_text, (195, 300))
+    pygame.display.flip()
+
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    return None
+                else:
+                    last_drop_time = pygame.time.get_ticks()
+                    return None
+
+        clock.tick(60)
+
+def ResetTime():
+    global start_ticks
+    start_ticks = pygame.time.get_ticks()
 
 while running:
     for event in pygame.event.get():
@@ -276,25 +329,35 @@ while running:
             running = False
 
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_w or event.key == pygame.K_UP:
-                RotatePiece()
-            elif event.key in (pygame.K_d, pygame.K_RIGHT):
-                move_direction = 1
-                key_press_time = pygame.time.get_ticks()
-                last_move_time = key_press_time
-                MoveHorizontally(1)
-            elif event.key in (pygame.K_a, pygame.K_LEFT):
-                move_direction = -1
-                key_press_time = pygame.time.get_ticks()
-                last_move_time = key_press_time
-                MoveHorizontally(-1)
-            elif event.key == pygame.K_SPACE:
-                HardLock()
-            elif held == False:
-                if event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index == None:
-                    Hold()
-                elif event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index != None:
-                    Release()
+            if event.key == pygame.K_p:
+                if pause == False:
+                    pause = True
+                else:
+                    pause = False
+
+            if event.key == pygame.K_ESCAPE:
+                running = Quitting()
+
+            if pause == False:
+                if event.key == pygame.K_w or event.key == pygame.K_UP:
+                    RotatePiece()
+                elif event.key in (pygame.K_d, pygame.K_RIGHT):
+                    move_direction = 1
+                    key_press_time = pygame.time.get_ticks()
+                    last_move_time = key_press_time
+                    MoveHorizontally(1)
+                elif event.key in (pygame.K_a, pygame.K_LEFT):
+                    move_direction = -1
+                    key_press_time = pygame.time.get_ticks()
+                    last_move_time = key_press_time
+                    MoveHorizontally(-1)
+                elif event.key == pygame.K_SPACE:
+                    HardLock()
+                elif held == False:
+                    if event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index == None:
+                        Hold()
+                    elif event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index != None:
+                        Release()
 
         if event.type == pygame.KEYUP:
             keys = pygame.key.get_pressed()
@@ -321,6 +384,11 @@ while running:
     ShowGhost()
     SevenBagRandomizer()
 
+    # Detecting when the game ends
+    if current_positions == ghost_positions and current_positions == SHAPES[current_index][0]:
+        EndGame()
+
+
     for pos in current_positions:
         block_x = pos[0] * block_size
         block_y = pos[1] * block_size
@@ -342,16 +410,17 @@ while running:
 
     keys = pygame.key.get_pressed()
 
-    if not freeze:
+    if not freeze and not pause:
         freeze = FallingSystem()
 
-    MovingSystem()
+    if pause == False:
+        MovingSystem()
     CheckLines()
     DrawLocked()
     ScoreSystem()
     ManageUI()
 
-    if (keys[pygame.K_s] or keys [pygame.K_DOWN]) and freeze == False:
+    if (keys[pygame.K_s] or keys [pygame.K_DOWN]) and freeze == False and pause == False:
         drop_delay = 40
     else:
         drop_delay = max(15, 1000 * ((0.8 - ((total_time / 27) * 0.007)) ** (total_time / 35)))
@@ -361,7 +430,8 @@ while running:
 
     pygame.display.flip()  # Update the display
 
-    total_time = (pygame.time.get_ticks() - start_ticks) / 1000.0
+    if pause == False:
+        total_time = (pygame.time.get_ticks() - start_ticks) / 1000.0
 
     clock.tick(60)
 
