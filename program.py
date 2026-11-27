@@ -13,7 +13,7 @@ block_size = 40
 block_x = 0
 block_y = 0
 
-grid = [[0 for _ in range(10)] for _ in range(20)]
+grid = [[0 for _ in range(10)] for _ in range(22)]
 
 pause = False
 
@@ -26,10 +26,17 @@ current_positions = copy.deepcopy(SHAPES[current_index][0])
 ghost_positions = None
 future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
 
+lowest_y = 0
+move_count = 0
+
 running = True
 freeze = False
 
+combo = -1
+b2b_active = False
+
 drop_delay = 1000
+locked_delay = 500
 last_drop_time = pygame.time.get_ticks()
 
 das_delay = 160
@@ -81,19 +88,25 @@ def MovingSystem():
             last_move_time = current_time
 
 def MoveHorizontally(x):
-    global offset_x
+    global offset_x, move_count, last_drop_time
     if x > 0 and all(pos[0] < 9 and grid[pos[1]][pos[0] + 1] == 0 for pos in current_positions):
         for pos in current_positions:
             pos[0] += 1
         offset_x += 1
+        move_count += 1
+        if move_count <= 15:
+            last_drop_time = pygame.time.get_ticks()
     elif x < 0 and all(pos[0] > 0 and grid[pos[1]][pos[0] - 1] == 0 for pos in current_positions):
         for pos in current_positions:
             pos[0] -= 1
         offset_x -= 1
+        move_count += 1
+        if move_count <= 15:
+            last_drop_time = pygame.time.get_ticks()
 
 
 def FallingSystem():
-    global last_drop_time, offset_y, drop_delay, score
+    global last_drop_time, offset_y, drop_delay, score, locked_delay
     current_drop_time = pygame.time.get_ticks()
 
     if current_drop_time - last_drop_time >= drop_delay:
@@ -107,9 +120,10 @@ def FallingSystem():
             if drop_delay == 40:
                 score += 1
         else:
-            for pos in current_positions:
-                grid[pos[1]][pos[0]] = block_color
-            return True
+            if current_drop_time - last_drop_time >= (locked_delay - drop_delay):
+                for pos in current_positions:
+                    grid[pos[1]][pos[0]] = block_color
+                return True
 
     return False
 
@@ -166,22 +180,55 @@ def DrawLocked():
                 DrawBlock(x * block_size, y * block_size,grid[y][x])
 
 def CheckLines():
-    global score
-    x = 0
+    global score, combo, b2b_active
+    lines_cleared = 0
     for y in range(len(grid)):
         if all(grid[y][x] != 0 for x in range(len(grid[y]))):
             del grid[y]
             grid.insert(0, [0 for _ in range(10)])
-            x += 1
+            lines_cleared += 1
 
-    if x == 1:
-        score += 40
-    elif x == 2:
-        score += 100
-    elif x == 3:
-        score += 300
-    elif x == 4:
-        score += 1200
+    if lines_cleared > 0:
+        combo += 1
+        if combo >= 1:
+            score += combo * 50
+
+        if b2b_active == False:
+            if lines_cleared == 1:
+                score += 40
+            elif lines_cleared == 2:
+                score += 100
+            elif lines_cleared == 3:
+                score += 300
+            elif lines_cleared == 4:
+                score += 1200
+        else:
+            if lines_cleared == 1:
+                score += 60
+            elif lines_cleared == 2:
+                score += 150
+            elif lines_cleared == 3:
+                score += 450
+            elif lines_cleared == 4:
+                score += 1800
+
+        if grid == [[0 for _ in range(10)] for _ in range(22)]:
+            if lines_cleared == 1:
+                score += 800
+            elif lines_cleared == 2:
+                score += 1200
+            elif lines_cleared == 3:
+                score += 1800
+            else:
+                score += 3500
+
+        if lines_cleared == 4:
+            b2b_active = True
+        else:
+            b2b_active = False
+
+    else:
+        combo = -1
 
 def ManageUI():
     global score, screen, holding_index, font, highScoreFont, data, pauseFont, pause
@@ -205,15 +252,18 @@ def ManageUI():
         screen.blit(pause_text, (140, 300))
 
 def RotatePiece():
-    global rotation_index, current_positions
+    global rotation_index, current_positions, move_count, last_drop_time
 
     next_rotation = (rotation_index + 1) % len(SHAPES[current_index])
     base_shape = SHAPES[current_index][next_rotation]
     new_positions = [[pos[0] + offset_x, pos[1] + offset_y] for pos in base_shape]
 
     if all(0 <= pos[0] <= 9 and 0 <= pos[1] <= 19 and grid[pos[1]][pos[0]] == 0 for pos in new_positions):
+        move_count += 1
         rotation_index = next_rotation
         current_positions = new_positions
+        if move_count <= 15:
+            last_drop_time = pygame.time.get_ticks()
 
 def DrawBackground():
     screen.fill((18, 18, 24))  # Deep charcoal background
@@ -225,10 +275,11 @@ def DrawBackground():
             pygame.draw.rect(screen, grid_color, rect, width=2)
 
 def NewBlock():
-    global offset_x, offset_y, rotation_index, current_positions, block_color, freeze, held, current_index, bag
+    global offset_x, offset_y, rotation_index, current_positions, block_color, freeze, held, current_index, bag, lowest_y
 
     offset_x = 0
     offset_y = 0
+    lowest_y = 0
 
     SevenBagRandomizer()
 
@@ -299,9 +350,11 @@ def Quitting():
         clock.tick(60)
 
 def EndGame():
-    global score, grid, end_text, screen, clock, last_drop_time
+    global score, grid, end_text, screen, clock, last_drop_time, lowest_y
 
-    grid = [[0 for _ in range(10)] for _ in range(20)]
+    lowest_y = 0
+
+    grid = [[0 for _ in range(10)] for _ in range(22)]
     score = 0
     ResetTime()
 
@@ -415,7 +468,6 @@ while running:
 
     if pause == False:
         MovingSystem()
-    CheckLines()
     DrawLocked()
     ScoreSystem()
     ManageUI()
@@ -425,8 +477,14 @@ while running:
     else:
         drop_delay = max(15, 1000 * ((0.8 - ((total_time / 27) * 0.007)) ** (total_time / 35)))
 
+    if current_positions[1][1] > lowest_y:
+        lowest_y = current_positions[1][1]
+        move_count = 0
+
     if freeze:
+        move_count = 0
         NewBlock()
+        CheckLines()
 
     pygame.display.flip()  # Update the display
 
