@@ -2,9 +2,13 @@ import pygame
 import random
 import copy
 import json
-from variables import COLORS, SHAPES, SOUNDS, I_KICKS, JLSTZ_KICKS
 
+from variables import COLORS, SHAPES, SOUNDS, I_KICKS, JLSTZ_KICKS
 pygame.init()
+
+pygame.mixer.music.load("SFX/background.mp3")
+pygame.mixer.music.set_volume(0.3)
+pygame.mixer.music.play(-1)
 
 screen = pygame.display.set_mode((800, 800))
 pygame.display.set_caption("TetrisForge")
@@ -59,6 +63,8 @@ flash_duration = 500
 flash_positions = []
 flash_index = 0
 
+lock_start_time = None
+
 font = pygame.font.SysFont("couriernew, consolas, monospace", 28, bold=True)
 highScoreFont = pygame.font.SysFont("couriernew, consolas, monospace", 19, bold=True)
 pauseFont = pygame.font.SysFont("couriernew, consolas, monospace", 45, bold=True)
@@ -74,12 +80,32 @@ holding_positions = []
 
 filename = "highScore.json"
 
-try:
-    file = open(filename, "r")
-    data = json.load(file)
-    file.close()
-except FileNotFoundError:
-    data = {"high score": 0}
+def LoadHighScore():
+    default_data = {"high score": 0}
+
+    try:
+        with open(filename, "r") as file:
+            loaded_data = json.load(file)
+
+        if not isinstance(loaded_data, dict):
+            return default_data
+
+        high_score = loaded_data.get("high score", 0)
+
+        if (
+            isinstance(high_score, bool)
+            or not isinstance(high_score, (int, float))
+            or high_score < 0
+        ):
+            return default_data
+
+        return {"high score": int(high_score)}
+
+    except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError, ValueError):
+        return default_data
+
+
+data = LoadHighScore()
 
 def IsValidPosition(positions):
     for x, y in positions:
@@ -107,27 +133,26 @@ def MovingSystem():
 
 def MoveHorizontally(x):
     global offset_x, move_count, last_drop_time
-    if x > 0 and IsValidPosition([[pos[0] + 1, pos[1]] for pos in current_positions]):
-        for pos in current_positions:
-            pos[0] += 1
-        SOUNDS[0].play()
-        offset_x += 1
-        move_count += 1
-        if move_count <= 15 and not IsValidPosition(future_positions):
-            last_drop_time = pygame.time.get_ticks()
-    elif x < 0 and IsValidPosition([[pos[0] - 1, pos[1]] for pos in current_positions]):
-        for pos in current_positions:
-            pos[0] -= 1
-        SOUNDS[0].play()
-        offset_x -= 1
-        move_count += 1
-        if move_count <= 15 and not (IsValidPosition(future_positions)):
-            last_drop_time = pygame.time.get_ticks()
+
+    new_positions = [[pos[0] + x, pos[1]] for pos in current_positions]
+    if not IsValidPosition(new_positions):
+        return
+
+    for i in range(len(current_positions)):
+        current_positions[i][0] += x
+    offset_x += x
+    move_count += 1
+
+    UpdateFuturePositions()
+
+    SOUNDS[0].play()
 
 
 def FallingSystem():
     global last_drop_time, offset_y, drop_delay, score, locked_delay
     current_drop_time = pygame.time.get_ticks()
+
+    UpdateFuturePositions()
 
     if current_drop_time - last_drop_time >= drop_delay:
         if IsValidPosition(future_positions):
@@ -162,19 +187,6 @@ def DrawBlock(width, x, y, color, size=block_size):
     if width != 0:
         pygame.draw.rect(screen, border_color, rect, width=border_width)
 
-
-def DisplayGrid():
-    fake_grid = copy.deepcopy(grid)
-
-    for y in range(len(fake_grid)):
-        for x in range(len(fake_grid[y])):
-            if fake_grid[y][x] != 0:
-                fake_grid[y][x] = 1
-            else:
-                fake_grid[y][x] = 0
-
-        print(fake_grid[y])
-
 def Hold():
     global holding_index, current_index, held
 
@@ -182,6 +194,13 @@ def Hold():
     NewBlock()
 
     held = True
+
+def UpdateFuturePositions():
+    global future_positions
+
+    future_positions = [
+        [pos[0], pos[1] + 1]
+        for pos in current_positions]
 
 def Release():
     global offset_x, offset_y, rotation_index, current_index, holding_index, current_positions, block_color, held
@@ -214,14 +233,17 @@ def DrawLocked():
 
 def CheckLines():
     global score, combo, b2b_active, flash_positions, flash_start_time, grid
+
     lines_cleared = 0
-    for y in range(len(grid)):
-        if all(grid[y][x] != 0 for x in range(len(grid[y]))):
+    y = 0
+
+    while y < len(grid):
+        if all(cell != 0 for cell in grid[y]):
             del grid[y]
             grid.insert(0, [0 for _ in range(10)])
             lines_cleared += 1
-
-    clock.tick(60)
+        else:
+            y += 1
 
     if lines_cleared > 0:
         SOUNDS[7].play()
@@ -294,7 +316,7 @@ def RotatePiece():
     base_shape = SHAPES[current_index][next_rotation]
     new_positions = [[pos[0] + offset_x, pos[1] + offset_y] for pos in base_shape]
 
-    if current_index == 1:
+    if current_index == 1 or freeze or pause:
         return
 
     if current_index == 0:
@@ -306,11 +328,14 @@ def RotatePiece():
         test_positions = [[pos[0] + kick_x, pos[1] + kick_y] for pos in new_positions]
         if IsValidPosition(test_positions):
             new_positions = test_positions
-            future_positions = [[pos[0], pos[1] + 1] for pos in new_positions]
 
             move_count += 1
             rotation_index = next_rotation
             current_positions = new_positions
+
+            offset_x += kick_x
+            offset_y += kick_y
+
             if move_count <= 15 and not IsValidPosition(future_positions):
                 last_drop_time = pygame.time.get_ticks()
 
@@ -349,13 +374,19 @@ def NewBlock():
 
 def HardLock():
     global offset_y, current_positions, freeze, last_drop_time, key_press_time, last_move_time, score, flash_positions, flash_start_time, flash_index  
+
+    if freeze or pause:
+        return
+
+
     while IsValidPosition(future_positions):
         for pos in current_positions:
             pos[1] += 1
-        for pos in future_positions:
-            pos[1] += 1
+
         offset_y += 1
         score += 2
+
+        UpdateFuturePositions()
 
     flash_positions = copy.deepcopy(current_positions)
     flash_index = copy.deepcopy(current_index)
@@ -425,7 +456,7 @@ def EndGame():
 
     lowest_y = max(pos[1] for pos in current_positions)
 
-    grid = [[0 for _ in range(10)] for _ in range(22)]
+    grid = [[0 for _ in range(10)] for _ in range(20)]
     score = 0
     combo = -1
     b2b_active = False
@@ -471,8 +502,10 @@ while running:
             if event.key == pygame.K_p:
                 SOUNDS[4].play()
                 if pause == False:
+                    pygame.mixer.music.pause()
                     pause = True
                 else:
+                    pygame.mixer.music.unpause()
                     pause = False
             elif event.key in (pygame.K_DOWN, pygame.K_s):
                 SOUNDS[0].play()
@@ -480,7 +513,9 @@ while running:
             if event.key == pygame.K_ESCAPE and not pause:
                 pause = False
                 SOUNDS[4].play()
+                pygame.mixer.music.pause()
                 running = Quitting()
+                pygame.mixer.music.unpause()
 
             if pause == False:
                 if event.key == pygame.K_w or event.key == pygame.K_UP:
@@ -520,12 +555,10 @@ while running:
                     key_press_time = pygame.time.get_ticks()
                 else:
                     move_direction = 0
-
     if holding_index != None:
         holding_positions = SHAPES[holding_index][0]
 
-    future_positions = [[pos[0], pos[1] + 1] for pos in current_positions]
-
+    UpdateFuturePositions()
     DrawBackground()
     ShowGhost()
     SevenBagRandomizer()
@@ -564,7 +597,9 @@ while running:
     if (keys[pygame.K_s] or keys [pygame.K_DOWN]) and freeze == False and pause == False:
         drop_delay = 40
     else:
-        drop_delay = max(15, 1000 * ((0.8 - ((total_time / 27) * 0.007)) ** (total_time / 35)))
+        elapsed = max(0.0, total_time)
+        speed_base = max(0.1, 0.8 - ((elapsed / 27) * 0.007))
+        drop_delay = max(15, int(1000 * (speed_base ** (elapsed / 35))))
 
     current_lowest_y = max(pos[1] for pos in current_positions)
 
@@ -591,4 +626,5 @@ file = open(filename, "w")
 json.dump(data, file, indent=4)
 file.close()
 
+pygame.mixer.music.stop()
 pygame.quit()
