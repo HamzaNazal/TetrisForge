@@ -1,0 +1,95 @@
+# TetrisForge
+
+A small python project so that I can test my game development skills without the help of AI
+All of the sound effects, besides the musics, were hand crafted by me
+
+# Screenshots
+
+![Gameplay](Screenshots/Screenshot (1).png)
+![Gameplay](Screenshots/Screenshot (2).png)
+![Gameplay](Screenshots/Screenshot (3).png)
+![Gameplay](Screenshots/Screenshot (4).png)
+
+# Features
+
+Basic movement
+Soft drops
+Hard drops
+Ghost piece
+Hold system
+Sound effects
+Music
+Piece drop animation
+Next-piece preview
+SRS rotation and wall kicks
+Modern Tetris scoring system
+UI
+Pausing
+Quitting
+Game Over screen
+Highscore system
+Pacing
+Line clearing
+
+# Controls
+
+Movement: Left and right arrow keys OR WASD
+Soft drop: Down arrow key OR "S"
+Hard drop: Space
+Rotation: Up arrow key OR "W"
+Hold / Release: "C" OR Left Shift
+Pause: P
+Exit: ESCAPE
+
+# Installations
+
+1. Install Python
+2. Install Pygame:
+
+   ```bash
+   pip install pygame
+
+3. Clone the repository
+4. Run the .exe OR run program.py
+
+# Technologies
+
+Python
+Pygame
+
+# Development
+
+Created independently as a personal programming project
+
+# Technical overview
+
+There is a list of starting coordinates for every single piece type, as well as every kind of rotation. As the rotation
+key is pressed, the game will loop through the rotation list, only applying the rotation if the rotation is valid. However,
+if the rotation is not valid, then the game will attempt multiple predefined offsets until the piece successfully rotates.
+
+To validate pieces, I use two techniques: matching the x and y coordinates to the grid, or using temporary variables and 
+validating those beforehand. For instance, whenever I would like to detect whether the piece can fall or not, I use the 
+variable "future positions" and compare that to the grid to check whether that position is occupied or not. I also use this 
+for rotations, hard drops and horizontal movement
+
+Calculating the ghost position is straight forward. Making a temporary variable called "ghost positions" to be equal to the
+current positions, dropping it all the way down until it detects an occupied block, then drawing the piece with the same 
+color but a darker tone
+
+For the scoring system, the player can score one point per block fallen using soft drop, and
+two for hard drop. Here are the following scores for line clearing with back-to-back clears and without:
+
+Without:
+One line: 40
+Two lines: 100
+Three lines: 300
+Four lines (Tetris): 1200
+
+With:
+One line: 100
+Two lines: 250
+Three lines: 750
+Four lines (Tetris): 3000
+
+Managing the highscore system is probably the easiest part. Saving a JSON file called "highscore", and updating it
+if the current score is above the highscore
