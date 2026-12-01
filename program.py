@@ -2,7 +2,7 @@ import pygame
 import random
 import copy
 import json
-from variables import COLORS, SHAPES, SOUNDS
+from variables import COLORS, SHAPES, SOUNDS, I_KICKS, JLSTZ_KICKS
 
 pygame.init()
 
@@ -13,7 +13,7 @@ block_size = 40
 block_x = 0
 block_y = 0
 
-grid = [[0 for _ in range(10)] for _ in range(22)]
+grid = [[0 for _ in range(10)] for _ in range(20)]
 
 pause = False
 
@@ -36,7 +36,7 @@ combo = -1
 b2b_active = False
 
 drop_delay = 1000
-locked_delay = 500
+locked_delay = 250
 last_drop_time = pygame.time.get_ticks()
 
 das_delay = 160
@@ -55,7 +55,7 @@ start_ticks = pygame.time.get_ticks() # To modify the speed of the blocks fallin
 move_direction = 0
 
 flash_start_time = 0
-flash_duration = 300
+flash_duration = 500
 flash_positions = []
 flash_index = 0
 
@@ -81,6 +81,19 @@ try:
 except FileNotFoundError:
     data = {"high score": 0}
 
+def IsValidPosition(positions):
+    for x, y in positions:
+        if x < 0 or x >= 10:
+            return False
+
+        if y < 0 or y >= 20:
+            return False
+
+        if grid[y][x] != 0:
+            return False
+
+    return True
+
 def MovingSystem():
     global last_move_time
     if freeze or move_direction == 0:
@@ -94,21 +107,21 @@ def MovingSystem():
 
 def MoveHorizontally(x):
     global offset_x, move_count, last_drop_time
-    if x > 0 and all(pos[0] < 9 and grid[pos[1]][pos[0] + 1] == 0 for pos in current_positions):
+    if x > 0 and IsValidPosition([[pos[0] + 1, pos[1]] for pos in current_positions]):
         for pos in current_positions:
             pos[0] += 1
         SOUNDS[0].play()
         offset_x += 1
         move_count += 1
-        if move_count <= 15 and not (all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions)):
+        if move_count <= 15 and not IsValidPosition(future_positions):
             last_drop_time = pygame.time.get_ticks()
-    elif x < 0 and all(pos[0] > 0 and grid[pos[1]][pos[0] - 1] == 0 for pos in current_positions):
+    elif x < 0 and IsValidPosition([[pos[0] - 1, pos[1]] for pos in current_positions]):
         for pos in current_positions:
             pos[0] -= 1
         SOUNDS[0].play()
         offset_x -= 1
         move_count += 1
-        if move_count <= 15 and not (all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions)):
+        if move_count <= 15 and not (IsValidPosition(future_positions)):
             last_drop_time = pygame.time.get_ticks()
 
 
@@ -117,17 +130,16 @@ def FallingSystem():
     current_drop_time = pygame.time.get_ticks()
 
     if current_drop_time - last_drop_time >= drop_delay:
+        if IsValidPosition(future_positions):
+            last_drop_time = current_drop_time
 
-        last_drop_time = current_drop_time
-
-        if all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions):
             for pos in current_positions:
                 pos[1] += 1
             offset_y += 1
             if drop_delay == 40:
                 score += 1
         else:
-            if current_drop_time - last_drop_time >= (locked_delay - drop_delay):
+            if current_drop_time - last_drop_time >= locked_delay:
                 for pos in current_positions:
                     grid[pos[1]][pos[0]] = block_color
                 SOUNDS[3].play()
@@ -151,10 +163,17 @@ def DrawBlock(width, x, y, color, size=block_size):
         pygame.draw.rect(screen, border_color, rect, width=border_width)
 
 
-
 def DisplayGrid():
-    for y in range(len(grid)):
-        print(grid[y])
+    fake_grid = copy.deepcopy(grid)
+
+    for y in range(len(fake_grid)):
+        for x in range(len(fake_grid[y])):
+            if fake_grid[y][x] != 0:
+                fake_grid[y][x] = 1
+            else:
+                fake_grid[y][x] = 0
+
+        print(fake_grid[y])
 
 def Hold():
     global holding_index, current_index, held
@@ -205,6 +224,7 @@ def CheckLines():
     clock.tick(60)
 
     if lines_cleared > 0:
+        SOUNDS[7].play()
         combo += 1
         if combo >= 1:
             score += combo * 50
@@ -228,7 +248,7 @@ def CheckLines():
             elif lines_cleared == 4:
                 score += 1800
 
-        if grid == [[0 for _ in range(10)] for _ in range(22)]:
+        if grid == [[0 for _ in range(10)] for _ in range(20)]:
             if lines_cleared == 1:
                 score += 800
             elif lines_cleared == 2:
@@ -268,20 +288,34 @@ def ManageUI():
         screen.blit(pause_text, (140, 300))
 
 def RotatePiece():
-    global rotation_index, current_positions, move_count, last_drop_time
+    global rotation_index, current_positions, move_count, last_drop_time, future_positions
 
     next_rotation = (rotation_index + 1) % len(SHAPES[current_index])
     base_shape = SHAPES[current_index][next_rotation]
     new_positions = [[pos[0] + offset_x, pos[1] + offset_y] for pos in base_shape]
 
-    if all(0 <= pos[0] <= 9 and 0 <= pos[1] <= 19 and grid[pos[1]][pos[0]] == 0 for pos in new_positions):
-        move_count += 1
-        rotation_index = next_rotation
-        current_positions = new_positions
-        if move_count <= 15 and all(pos[0] > 0 and grid[pos[1]][pos[0] - 1] == 0 for pos in current_positions):
-            last_drop_time = pygame.time.get_ticks()
+    if current_index == 1:
+        return
 
-        SOUNDS[1].play()
+    if current_index == 0:
+        kicks = I_KICKS[rotation_index]
+    else:
+        kicks = JLSTZ_KICKS[rotation_index]
+
+    for kick_x, kick_y in kicks:
+        test_positions = [[pos[0] + kick_x, pos[1] + kick_y] for pos in new_positions]
+        if IsValidPosition(test_positions):
+            new_positions = test_positions
+            future_positions = [[pos[0], pos[1] + 1] for pos in new_positions]
+
+            move_count += 1
+            rotation_index = next_rotation
+            current_positions = new_positions
+            if move_count <= 15 and not IsValidPosition(future_positions):
+                last_drop_time = pygame.time.get_ticks()
+
+            SOUNDS[1].play()
+            break
 
 def DrawBackground():
     screen.fill((18, 18, 24))  # Deep charcoal background
@@ -315,8 +349,10 @@ def NewBlock():
 
 def HardLock():
     global offset_y, current_positions, freeze, last_drop_time, key_press_time, last_move_time, score, flash_positions, flash_start_time, flash_index  
-    while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in current_positions):
+    while IsValidPosition(future_positions):
         for pos in current_positions:
+            pos[1] += 1
+        for pos in future_positions:
             pos[1] += 1
         offset_y += 1
         score += 2
@@ -342,7 +378,7 @@ def get_dimmed_color(rgb):
 def ShowGhost():
     global current_positions, grid, ghost_positions
     ghost_positions = copy.deepcopy(current_positions)
-    while all(pos[1] < 19 and grid[pos[1] + 1][pos[0]] == 0 for pos in ghost_positions):
+    while IsValidPosition([[pos[0], pos[1] + 1] for pos in ghost_positions]):
         for pos in ghost_positions:
             pos[1] += 1
 
@@ -366,7 +402,7 @@ def SevenBagRandomizer():
         bag.extend(temporary_bag)
 
 def Quitting():
-    global exiting_text, screen, clock, last_drop_time
+    global exiting_text, screen, clock, last_drop_time, pause
 
     screen.blit(exiting_text, (90, 300))
     pygame.display.flip()
@@ -376,6 +412,7 @@ def Quitting():
             if event.type == pygame.KEYDOWN:
                 SOUNDS[4].play()
                 if event.key == pygame.K_ESCAPE:
+                    pause = False
                     return False 
                 else:
                     last_drop_time = pygame.time.get_ticks()
@@ -384,7 +421,7 @@ def Quitting():
         clock.tick(60)
 
 def EndGame():
-    global score, grid, end_text, screen, clock, last_drop_time, lowest_y, combo, b2b_active, move_count
+    global score, grid, end_text, screen, clock, last_drop_time, lowest_y, combo, b2b_active, move_count, pause
 
     lowest_y = max(pos[1] for pos in current_positions)
 
@@ -402,6 +439,7 @@ def EndGame():
         for event in pygame.event.get():
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
+                    pause = False
                     SOUNDS[4].play()
                     return None
                 else:
@@ -436,8 +474,11 @@ while running:
                     pause = True
                 else:
                     pause = False
+            elif event.key in (pygame.K_DOWN, pygame.K_s):
+                SOUNDS[0].play()
 
-            if event.key == pygame.K_ESCAPE:
+            if event.key == pygame.K_ESCAPE and not pause:
+                pause = False
                 SOUNDS[4].play()
                 running = Quitting()
 
@@ -458,8 +499,10 @@ while running:
                     HardLock()
                 elif held == False:
                     if event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index == None:
+                        SOUNDS[5].play()
                         Hold()
                     elif event.key in (pygame.K_LSHIFT, pygame.K_c) and holding_index != None:
+                        SOUNDS[6].play()
                         Release()
 
         if event.type == pygame.KEYUP:

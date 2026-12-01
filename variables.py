@@ -9,6 +9,20 @@ RED = (240, 0, 0)
 BLUE = (0, 0, 240)
 CYAN = (0, 240, 240)
 
+JLSTZ_KICKS = {
+    0: [(0, 0), (-1, 0), (-1, -1), (0, 2), (-1, 2)],
+    1: [(0, 0), (1, 0), (1, 1), (0, -2), (1, -2)],
+    2: [(0, 0), (1, 0), (1, -1), (0, 2), (1, 2)],
+    3: [(0, 0), (-1, 0), (-1, 1), (0, -2), (-1, -2)]
+}
+
+I_KICKS = {
+    0: [(0, 0), (-2, 0), (1, 0), (-2, 1), (1, -2)],
+    1: [(0, 0), (-1, 0), (2, 0), (-1, -2), (2, 1)],
+    2: [(0, 0), (2, 0), (-1, 0), (2, -1), (-1, 2)],
+    3: [(0, 0), (1, 0), (-2, 0), (1, 2), (-2, -1)]
+}
+
 I_SHAPE = [
     [[5, 0], [5, 1], [5, 2], [5, 3]],
     [[4, 1], [5, 1], [6, 1], [7, 1]],
@@ -70,6 +84,15 @@ lockSFX.set_volume(0.2)
 interactSFX = pygame.mixer.Sound("SFX/InteractSFX.wav")
 interactSFX.set_volume(0.5)
 
+holdSFX = pygame.mixer.Sound("SFX/holdSFX.wav")
+holdSFX.set_volume(0.4)
+
+swapSFX = pygame.mixer.Sound("SFX/swapSFX.wav")
+swapSFX.set_volume(0.4)
+
+lineClearSFX = pygame.mixer.Sound("SFX/lineClearSFX.wav")
+lineClearSFX.set_volume(0.7)
+
 COLORS = [CYAN, YELLOW, PURPLE, GREEN, RED, BLUE, ORANGE]
 SHAPES = [I_SHAPE, O_SHAPE, T_SHAPE, S_SHAPE, Z_SHAPE, J_SHAPE, L_SHAPE]
-SOUNDS = [moveSFX, rotateSFX, hardDropSFX, lockSFX, interactSFX]
+SOUNDS = [moveSFX, rotateSFX, hardDropSFX, lockSFX, interactSFX, holdSFX, swapSFX, lineClearSFX]
