@@ -1,3 +1,6 @@
+import pygame
+pygame.mixer.init()
+
 ORANGE = (240, 160, 0)
 YELLOW = (240, 240, 0)
 PURPLE = (160, 0, 240)
@@ -52,5 +55,21 @@ L_SHAPE = [
     [[4, 0], [5, 0], [5, 1], [5, 2]]
 ]
 
+moveSFX = pygame.mixer.Sound("SFX/moveSFX.wav")
+moveSFX.set_volume(0.2)
+
+rotateSFX = pygame.mixer.Sound("SFX/rotateSFX.wav")
+rotateSFX.set_volume(0.15)
+
+hardDropSFX = pygame.mixer.Sound("SFX/hardDropSFX.wav")
+hardDropSFX.set_volume(0.2)
+
+lockSFX = pygame.mixer.Sound("SFX/lockSFX.wav")
+lockSFX.set_volume(0.2)
+
+interactSFX = pygame.mixer.Sound("SFX/InteractSFX.wav")
+interactSFX.set_volume(0.5)
+
 COLORS = [CYAN, YELLOW, PURPLE, GREEN, RED, BLUE, ORANGE]
 SHAPES = [I_SHAPE, O_SHAPE, T_SHAPE, S_SHAPE, Z_SHAPE, J_SHAPE, L_SHAPE]
+SOUNDS = [moveSFX, rotateSFX, hardDropSFX, lockSFX, interactSFX]
